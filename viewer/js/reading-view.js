@@ -1,0 +1,112 @@
+import { AnnotationEditorType, AnnotationMode, PixelsPerInch } from "pdfjs-dist";
+import { EventBus, FindState, PDFFindController, PDFLinkService, PDFViewer, ScrollMode } from "pdfjs-dist/web/pdf_viewer.mjs";
+
+// PDF.js manages the visible page canvases and the document-wide text index.
+export class ReadingView {
+    constructor(pdf, vertical) {
+        this.container = document.getElementById("reading");
+        this.container.hidden = false;
+        this.abort = new AbortController();
+        this.events = new EventBus();
+        const links = new PDFLinkService({ eventBus: this.events });
+        this.finder = new PDFFindController({ eventBus: this.events, linkService: links });
+        this.viewer = new PDFViewer({
+            container: this.container,
+            eventBus: this.events,
+            linkService: links,
+            findController: this.finder,
+            maxCanvasPixels: channel.getMaxRenderPixels(),
+            annotationEditorMode: AnnotationEditorType.DISABLE,
+            annotationMode: AnnotationMode.DISABLE,
+            enableAutoLinking: false,
+            enableSelectionRendering: false,
+            enableDetailCanvas: false,
+            abortSignal: this.abort.signal
+        });
+        links.setViewer(this.viewer);
+        links.setDocument(pdf);
+        this.vertical = vertical;
+        this.events.on("pagesinit", () => {
+            this.ready = true;
+            const initialPage = channel.getPage();
+            this.setVertical(this.vertical);
+            this.render(0, initialPage);
+        });
+        this.events.on("pagechanging", ({ pageNumber }) => {
+            if (this.ready) channel.onReadingPageChanged(pageNumber);
+        });
+        this.events.on("updatefindcontrolstate", ({ state, matchesCount, rawQuery }) => {
+            if (rawQuery !== this.query) return;
+            if (state === FindState.PENDING) {
+                this.report(0, -1);
+            } else if (state === FindState.NOT_FOUND || matchesCount.total > 0) {
+                this.report(matchesCount.current, matchesCount.total);
+            }
+        });
+        this.events.on("updatefindmatchescount", ({ matchesCount }) => {
+            if (matchesCount.total > 0) this.report(matchesCount.current, matchesCount.total);
+        });
+        this.updateInsets();
+        this.viewer.setDocument(pdf);
+    }
+
+    report(current, total) {
+        if (this.query) channel.onFindResult(this.query, current, total);
+    }
+
+    updateInsets() {
+        const ratio = globalThis.devicePixelRatio;
+        const style = this.container.style;
+        style.top = channel.getReadingInsetTop() / ratio + "px";
+        style.bottom = channel.getInsetBottom() / ratio + "px";
+        style.left = channel.getInsetLeft() / ratio + "px";
+        style.right = channel.getInsetRight() / ratio + "px";
+    }
+
+    setVertical(vertical) {
+        this.vertical = vertical;
+        if (this.ready) this.viewer.scrollMode = vertical ? ScrollMode.VERTICAL : ScrollMode.PAGE;
+    }
+
+    render(zoom, page) {
+        if (!this.ready) return;
+        const degrees = channel.getDocumentOrientationDegrees();
+        if (this.viewer.pagesRotation !== degrees) this.viewer.pagesRotation = degrees;
+        const scale = channel.getZoomRatio() / PixelsPerInch.PDF_TO_CSS_UNITS;
+        if (!scale) {
+            this.viewer.currentScaleValue = "page-width";
+            channel.setZoomRatio(this.viewer.currentScale * PixelsPerInch.PDF_TO_CSS_UNITS);
+        } else if (zoom === 2) {
+            const ratio = globalThis.devicePixelRatio;
+            this.viewer.updateScale({
+                scaleFactor: scale / this.viewer.currentScale,
+                drawingDelay: 200,
+                origin: [channel.getZoomFocusX() / ratio, channel.getZoomFocusY() / ratio]
+            });
+        } else if (this.viewer.currentScale !== scale) {
+            this.viewer.currentScale = scale;
+        }
+        if (!zoom && page !== this.viewer.currentPageNumber) this.viewer.currentPageNumber = page;
+    }
+
+    find(query, direction) {
+        this.query = query;
+        if (!query.trim()) {
+            this.events.dispatch("findbarclose", { source: this });
+            return;
+        }
+        this.events.dispatch("find", {
+            source: this, query, type: direction ? "again" : "",
+            findPrevious: direction < 0, highlightAll: true, caseSensitive: false,
+            entireWord: false, matchDiacritics: false
+        });
+    }
+
+    destroy() {
+        this.ready = false;
+        this.query = "";
+        this.viewer.setDocument(null);
+        this.abort.abort();
+        this.container.hidden = true;
+    }
+}

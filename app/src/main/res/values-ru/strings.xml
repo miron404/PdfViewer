@@ -1,0 +1,9 @@
+<resources>
+    <string name="find_in_document">Найти в документе</string>
+    <string name="vertical_scrolling">Непрерывная вертикальная прокрутка</string>
+    <string name="previous_match">Предыдущее совпадение</string>
+    <string name="next_match">Следующее совпадение</string>
+    <string name="searching">Поиск…</string>
+    <string name="no_matches">Совпадений нет</string>
+    <string name="match_count">%1$d / %2$d</string>
+</resources>

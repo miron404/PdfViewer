@@ -1,9 +1,39 @@
 package app.grapheneos.pdfviewer
 
+import android.os.Handler
+import android.os.Looper
 import android.webkit.JavascriptInterface
 import app.grapheneos.pdfviewer.viewModel.PdfViewModel
 
+import kotlinx.coroutines.flow.MutableStateFlow
+
 class PdfJsChannel(private val viewModel: PdfViewModel) {
+
+    private val main = Handler(Looper.getMainLooper())
+    data class FindResult(val query: String, val current: Int, val total: Int)
+    val findResult = MutableStateFlow<FindResult?>(null)
+
+    @JavascriptInterface
+    fun onFindResult(query: String, current: Int, total: Int) {
+        findResult.value = FindResult(query, current, total)
+    }
+
+    @JavascriptInterface
+    fun isVerticalScrolling(): Boolean = viewModel.verticalScrolling.value
+
+    @JavascriptInterface
+    fun getReadingInsetTop(): Float =
+        if (viewModel.toolbarVisible.value) viewModel.insetTop else 0f
+
+    @JavascriptInterface
+    fun onReadingPageChanged(page: Int) {
+        main.post {
+            if (page in 1..viewModel.numPages.value && page != viewModel.page.value) {
+                viewModel.setPage(page)
+                viewModel.showPageIndicator()
+            }
+        }
+    }
 
     companion object {
         internal const val MIN_ZOOM_RATIO = 0.2f

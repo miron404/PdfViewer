@@ -5,11 +5,13 @@ import {
     TextLayer,
     getDocument,
 } from "pdfjs-dist";
+import { ReadingView } from "./reading-view.js";
 import { getSimplifiedOutline } from "./outline.js";
 
 GlobalWorkerOptions.workerSrc = "/viewer/js/worker.js";
 
 let pdfDoc = null;
+let readingView = null;
 let outlineAbort = new AbortController();
 let pageRendering = false;
 let renderPending = false;
@@ -49,6 +51,7 @@ function handleRenderingError(error) {
 }
 
 function doPrerender(pageNumber, prerenderTrigger) {
+    if (readingView) return;
     if (useRender) {
         if (pageNumber + 1 <= pdfDoc.numPages) {
             renderPage(pageNumber + 1, false, true, pageNumber);
@@ -278,7 +281,33 @@ function renderPage(pageNumber, zoom, prerender, prerenderTrigger = 0) {
     });
 }
 
-globalThis.onRenderPage = function (zoom) {
+globalThis.setReadingMode = function (searchOpen) {
+    if (!pdfDoc) return;
+    const vertical = channel.isVerticalScrolling();
+    if (vertical || searchOpen) {
+        container.hidden = true;
+        if (readingView) {
+            readingView.setVertical(vertical);
+            if (!searchOpen && readingView.query) readingView.find("", 0);
+        } else {
+            readingView = new ReadingView(pdfDoc, vertical);
+        }
+    } else if (readingView) {
+        readingView.destroy();
+        readingView = null;
+        container.hidden = false;
+        globalThis.onRenderPage(0);
+    }
+};
+
+globalThis.findInDocument = (query, direction) => readingView?.find(query, direction);
+globalThis.updateReadingInsets = () => readingView?.updateInsets();
+
+globalThis.onRenderPage = function (zoom, page = channel.getPage()) {
+    if (readingView) {
+        readingView.render(zoom, page);
+        return;
+    }
     if (zoom === 1 || zoom === 2) {
         userZoomed = true;
     }
@@ -382,7 +411,11 @@ globalThis.loadDocument = function () {
         }).catch(function(error) {
             console.log("getOutline error: " + error);
         });
-        renderPage(channel.getPage(), false, false);
+        if (channel.isVerticalScrolling()) {
+            globalThis.setReadingMode(false);
+        } else {
+            renderPage(channel.getPage(), false, false);
+        }
     }, function (reason) {
         console.error(reason.name + ": " + reason.message);
         channel.onLoadError();
@@ -390,6 +423,7 @@ globalThis.loadDocument = function () {
 };
 
 globalThis.onresize = () => {
+    if (readingView) return;
     // clientWidth and clientHeight include the canvas padding.
     const canvasStyle = globalThis.getComputedStyle(canvas);
     setLayerTransform(parseFloat(canvasStyle.width), parseFloat(canvasStyle.height), textLayerDiv);
@@ -404,4 +438,12 @@ globalThis.onresize = () => {
             console.log("onresize error: " + err);
         });
     }
+};
+
+globalThis.canTurnReadingPage = function (direction) {
+    if (!readingView || readingView.vertical) return false;
+    const scroller = readingView.container;
+    return direction > 0
+        ? scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 1
+        : scroller.scrollLeft <= 1;
 };

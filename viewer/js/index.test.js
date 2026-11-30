@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("./reading-view.js", () => ({ ReadingView: vi.fn() }));
+
 vi.mock("pdfjs-dist", () => ({
     GlobalWorkerOptions: {},
     PasswordResponses: {},
