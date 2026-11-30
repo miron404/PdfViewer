@@ -47,7 +47,7 @@ android {
     namespace = "io.github.miron404.pdfviewer"
 
     defaultConfig {
-        applicationId = "app.grapheneos.pdfviewer"
+        applicationId = "io.github.miron404.pdfviewer"
         minSdk = 26
         targetSdk = 37
         versionCode = 34
