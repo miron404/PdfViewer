@@ -44,7 +44,7 @@ android {
     compileSdk = 37
     buildToolsVersion = "37.0.0"
 
-    namespace = "io.github.miron404.pdfviewer"
+    namespace = "app.grapheneos.pdfviewer"
 
     defaultConfig {
         applicationId = "io.github.miron404.pdfviewer"
