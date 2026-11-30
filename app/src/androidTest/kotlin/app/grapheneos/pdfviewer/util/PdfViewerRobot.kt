@@ -67,6 +67,8 @@ class PdfViewerRobot(private val composeRule: ComposeTestRule) {
         Open(R.string.action_open),
         Previous(R.string.action_previous),
         Next(R.string.action_next),
+        Find(R.string.find_in_document),
+        VerticalScrolling(R.string.vertical_scrolling),
         First(R.string.action_first),
         Last(R.string.action_last),
         JumpToPage(R.string.action_jump_to_page),

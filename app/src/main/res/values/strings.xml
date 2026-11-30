@@ -63,4 +63,11 @@
     <string name="zoom_range">Percentage (%1$d–%2$d%%)</string>
 
     <string name="unknown_file_size">Unknown</string>
+    <string name="find_in_document">Find in document</string>
+    <string name="vertical_scrolling">Continuous vertical scrolling</string>
+    <string name="previous_match">Previous match</string>
+    <string name="next_match">Next match</string>
+    <string name="searching">Searching…</string>
+    <string name="no_matches">No matches</string>
+    <string name="match_count">%1$d / %2$d</string>
 </resources>

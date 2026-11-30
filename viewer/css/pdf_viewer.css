@@ -49,3 +49,85 @@ canvas {
 [data-main-rotation="270"] {
     transform: rotate(270deg);
 }
+
+#container[hidden] {
+    display: none;
+}
+
+#reading {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+#reading .page {
+    --user-unit: 1;
+    --total-scale-factor: calc(var(--scale-factor) * var(--user-unit));
+    --scale-round-x: 1px;
+    --scale-round-y: 1px;
+    position: relative;
+    margin: 0 auto 6px;
+    background: white;
+}
+
+#reading .canvasWrapper,
+#reading .canvasWrapper canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+#reading .textLayer {
+    inset: 0;
+    transform-origin: 0 0;
+}
+
+#reading [data-main-rotation="90"] {
+    transform: rotate(90deg) translateY(-100%);
+}
+
+#reading [data-main-rotation="180"] {
+    transform: rotate(180deg) translate(-100%, -100%);
+}
+
+#reading [data-main-rotation="270"] {
+    transform: rotate(270deg) translateX(-100%);
+}
+
+#reading .textLayer .highlight {
+    --highlight-bg-color: rgb(255 218 0 / 45%);
+    --highlight-selected-bg-color: rgb(255 134 0 / 65%);
+}
+
+/* Most annotation appearances are painted on the page canvas. PDF.js gives
+   some widgets and rotated annotations their own positioned canvas. */
+#reading .annotationLayer {
+    position: absolute;
+    inset: 0;
+    transform-origin: 0 0;
+    pointer-events: none;
+}
+
+#reading .annotationLayer section {
+    position: absolute;
+    box-sizing: border-box;
+    transform-origin: 0 0;
+}
+
+#reading .annotationLayer section:not(:has(canvas)),
+#reading .annotationLayer section > :not(canvas) {
+    display: none;
+}
+
+#reading .annotationLayer canvas {
+    width: 100%;
+    height: 100%;
+}
+
+#reading .structTree {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    color: transparent;
+}

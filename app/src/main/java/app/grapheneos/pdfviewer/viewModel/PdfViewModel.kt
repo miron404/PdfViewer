@@ -1,6 +1,7 @@
 package app.grapheneos.pdfviewer.viewModel
 
 import android.app.Application
+import android.content.Context
 import android.content.ContentResolver
 import android.net.Uri
 import androidx.annotation.StringRes
@@ -43,6 +44,15 @@ class PdfViewModel(
         private const val STATE_DOCUMENT_ORIENTATION_DEGREES: String = "documentOrientationDegrees"
         private const val STATE_DOCUMENT_PROPERTIES = "documentProperties"
         private const val STATE_DOCUMENT_NAME = "documentName"
+    }
+
+    private val preferences = application.getSharedPreferences("reader", Context.MODE_PRIVATE)
+    private val _verticalScrolling = MutableStateFlow(preferences.getBoolean("verticalScrolling", false))
+    val verticalScrolling = _verticalScrolling.asStateFlow()
+
+    fun setVerticalScrolling(enabled: Boolean) {
+        _verticalScrolling.value = enabled
+        preferences.edit().putBoolean("verticalScrolling", enabled).apply()
     }
 
     val uri: StateFlow<Uri?> = savedStateHandle.getStateFlow(STATE_URI, null)

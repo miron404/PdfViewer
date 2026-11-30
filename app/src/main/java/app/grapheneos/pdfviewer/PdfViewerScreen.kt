@@ -17,6 +17,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -51,6 +52,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -121,6 +123,7 @@ import app.grapheneos.pdfviewer.outline.OutlineScreen
 import app.grapheneos.pdfviewer.properties.DocumentProperty
 import app.grapheneos.pdfviewer.ui.darkTopAppBarColors
 import app.grapheneos.pdfviewer.viewModel.PdfViewModel
+import org.json.JSONObject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -259,6 +262,10 @@ fun PdfViewerScreen(
     var toolbarHeightPx by remember { mutableFloatStateOf(0f) }
     var webView by remember { mutableStateOf<WebView?>(null) }
 
+    val verticalScrolling by viewModel.verticalScrolling.collectAsStateWithLifecycle()
+    var searchOpen by remember(webView, uri, documentLoaded) { mutableStateOf(false) }
+    var query by remember(searchOpen) { mutableStateOf("") }
+
     LifecycleResumeEffect(Unit) {
         webViewRelease = getWebViewRelease()
         onPauseOrDispose {}
@@ -287,7 +294,23 @@ fun PdfViewerScreen(
         }
     }
 
-    val channel = remember { PdfJsChannel(viewModel) }
+    val channel = remember(viewModel) { PdfJsChannel(viewModel) }
+    val findResult by channel.findResult.collectAsStateWithLifecycle()
+
+    fun find(direction: Int) {
+        webView?.evaluateJavascript("findInDocument(${JSONObject.quote(query)}, $direction)", null)
+    }
+
+    LaunchedEffect(searchOpen, verticalScrolling, webView, documentLoaded, numPages > 0) {
+        if (documentLoaded && numPages > 0) {
+            webView?.evaluateJavascript("setReadingMode($searchOpen)", null)
+        }
+    }
+    LaunchedEffect(searchOpen, query) {
+        channel.findResult.value = null
+        if (searchOpen) find(0)
+    }
+    BackHandler(enabled = searchOpen) { searchOpen = false }
 
     SideEffect {
         WindowCompat.getInsetsController(activity.window, view)
@@ -318,6 +341,10 @@ fun PdfViewerScreen(
         }
     }
 
+    LaunchedEffect(toolbarHeightPx, isToolbarVisible, insetLeftPx, insetRightPx, insetBottomPx, documentLoaded) {
+        if (documentLoaded) webView?.evaluateJavascript("updateReadingInsets()", null)
+    }
+
     LaunchedEffect(outlineStatus) {
         if (outlineStatus is PdfViewModel.OutlineStatus.Requested) {
             viewModel.setLoadingOutline()
@@ -337,11 +364,11 @@ fun PdfViewerScreen(
     val swipeThreshold = remember { viewConfiguration.scaledTouchSlop * 6 }
     val swipeVelocityThreshold = remember { viewConfiguration.scaledMinimumFlingVelocity }
 
-    DisposableEffect(webView) {
+    DisposableEffect(webView, searchOpen, verticalScrolling) {
         val wv = webView ?: return@DisposableEffect onDispose {}
         GestureHelper.attach(context, wv, object : GestureHelper.GestureListener {
             override fun onTapUp(): Boolean {
-                if (viewModel.uri.value == null) return false
+                if (searchOpen || viewModel.uri.value == null) return false
                 wv.evaluateJavascript("isTextSelected()") { selection ->
                     if (!selection.toBoolean()) {
                         viewModel.setToolbarVisible(!viewModel.toolbarVisible.value)
@@ -354,7 +381,7 @@ fun PdfViewerScreen(
                 e1: MotionEvent?, e2: MotionEvent,
                 velocityX: Float, velocityY: Float
             ): Boolean {
-                if (e1 == null) return false
+                if (verticalScrolling || e1 == null) return false
 
                 val deltaX = e2.x - e1.x
                 val deltaY = e2.y - e1.y
@@ -363,6 +390,13 @@ fun PdfViewerScreen(
                     abs(deltaX) > swipeThreshold &&
                     abs(velocityX) > swipeVelocityThreshold
                 ) {
+                    if (searchOpen) {
+                        val direction = if (deltaX < 0) 1 else -1
+                        wv.evaluateJavascript("canTurnReadingPage($direction)") { canTurn ->
+                            if (canTurn.toBoolean()) jumpToPage(viewModel, wv, viewModel.page.value + direction)
+                        }
+                        return true
+                    }
                     if (deltaX < 0 && !wv.canScrollHorizontally(1)) {
                         jumpToPage(viewModel, wv, viewModel.page.value + 1)
                         return true
@@ -496,7 +530,19 @@ fun PdfViewerScreen(
             }
         }
 
-        if (isToolbarVisible) {
+        val barModifier = Modifier.fillMaxWidth().onGloballyPositioned {
+            toolbarHeightPx = it.size.height.toFloat()
+        }
+        if (searchOpen && hasPages && enabled) {
+            FindBar(
+                query = query,
+                onQuery = { query = it },
+                result = findResult?.takeIf { it.query == query },
+                onFind = ::find,
+                onClose = { searchOpen = false },
+                modifier = barModifier
+            )
+        } else if (isToolbarVisible) {
             PdfTopAppBar(
                 title = displayName,
                 documentLoaded = documentLoaded,
@@ -523,6 +569,9 @@ fun PdfViewerScreen(
                 onFirst = { jumpToPage(viewModel, webView, 1) },
                 onLast = { jumpToPage(viewModel, webView, numPages) },
                 onJumpToPage = { showJumpToPage = true },
+                verticalScrolling = verticalScrolling,
+                onToggleScrolling = { viewModel.setVerticalScrolling(!verticalScrolling) },
+                onFind = { searchOpen = true },
                 onRotateClockwise = { rotateDocument(viewModel, webView, 90) },
                 onRotateCounterClockwise = { rotateDocument(viewModel, webView, -90) },
                 zoomRatioFlow = viewModel.zoomRatio,
@@ -552,11 +601,7 @@ fun PdfViewerScreen(
                     webView?.evaluateJavascript("toggleTextLayerVisibility()", null)
                 },
                 onCrashWebView = { webView?.loadUrl("chrome://crash") },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onGloballyPositioned { coordinates ->
-                        toolbarHeightPx = coordinates.size.height.toFloat()
-                    }
+                modifier = barModifier
             )
         }
 
@@ -764,7 +809,7 @@ internal fun jumpToPage(viewModel: PdfViewModel, webView: WebView?, selectedPage
     val num = viewModel.numPages.value
     if (selectedPage in 1..num && viewModel.page.value != selectedPage) {
         viewModel.setPage(selectedPage)
-        webView.evaluateJavascript("onRenderPage(0)", null)
+        webView.evaluateJavascript("onRenderPage(0, $selectedPage)", null)
         viewModel.showPageIndicator()
     }
 }
@@ -823,6 +868,9 @@ private fun PdfTopAppBar(
     onFirst: () -> Unit,
     onLast: () -> Unit,
     onJumpToPage: () -> Unit,
+    verticalScrolling: Boolean,
+    onToggleScrolling: () -> Unit,
+    onFind: () -> Unit,
     onRotateClockwise: () -> Unit,
     onRotateCounterClockwise: () -> Unit,
     zoomRatioFlow: StateFlow<Float>,
@@ -876,6 +924,17 @@ private fun PdfTopAppBar(
                     onDismissRequest = { onMenuToggle(false) }
                 ) {
                     if (hasPages) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.find_in_document)) },
+                            onClick = { onMenuToggle(false); onFind() },
+                            enabled = enabled
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.vertical_scrolling)) },
+                            trailingIcon = { Checkbox(checked = verticalScrolling, onCheckedChange = null) },
+                            onClick = { onMenuToggle(false); onToggleScrolling() },
+                            enabled = enabled
+                        )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_first)) },
                             onClick = { onMenuToggle(false); onFirst() },
