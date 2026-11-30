@@ -4,7 +4,6 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
 import app.grapheneos.pdfviewer.viewModel.PdfViewModel
-
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class PdfJsChannel(private val viewModel: PdfViewModel) {

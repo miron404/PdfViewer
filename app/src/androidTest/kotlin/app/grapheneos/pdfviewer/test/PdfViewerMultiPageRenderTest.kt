@@ -1,5 +1,10 @@
 package app.grapheneos.pdfviewer.test
 
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import app.grapheneos.pdfviewer.R
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
@@ -117,6 +122,35 @@ class PdfViewerMultiPageRenderTest {
             PdfViewerTestUtils.assertTextLayerContent(scenario, "Page Four Content")
 
             robot.assertNavigationState(previousEnabled = true, nextEnabled = false)
+        }
+    }
+
+    @Test
+    fun searchAndScroll_preserveTheSelectedPage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        PdfViewerLauncher.launchWithTestAsset("test-multipage.pdf").use { scenario ->
+            PdfViewerTestUtils.waitForCanvasRendered(scenario)
+            robot.click(AppMenuItem.Find)
+            composeRule.onNode(hasSetTextAction()).performTextInput("content")
+            fun waitForMatch(page: Int) = PdfViewerTestUtils.pollUntil {
+                PdfViewerTestUtils.evaluateJs(scenario,
+                    """document.querySelector('#reading .page[data-page-number="$page"] .highlight.selected')?.textContent?.toLowerCase()"""
+                ) == "\"content\""
+            }
+            waitForMatch(1)
+            composeRule.onNodeWithContentDescription(context.getString(R.string.next_match)).performClick()
+            waitForMatch(2)
+            composeRule.onNodeWithContentDescription(context.getString(R.string.action_close)).performClick()
+            PdfViewerTestUtils.assertTextLayerContent(scenario, "Page Two Content")
+
+            robot.click(AppMenuItem.VerticalScrolling)
+            PdfViewerTestUtils.pollUntil {
+                PdfViewerTestUtils.evaluateJs(scenario, "document.querySelectorAll('#reading .page').length") == "4"
+            }
+            PdfViewerTestUtils.evaluateJs(scenario, "document.querySelector('#reading .page:last-of-type').scrollIntoView()")
+            PdfViewerTestUtils.pollUntil { PdfViewerTestUtils.evaluateJs(scenario, "channel.getPage()") == "4" }
+            robot.click(AppMenuItem.VerticalScrolling)
+            PdfViewerTestUtils.assertTextLayerContent(scenario, "Page Four Content")
         }
     }
 

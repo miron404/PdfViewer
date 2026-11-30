@@ -9,6 +9,7 @@ export class ReadingView {
         this.abort = new AbortController();
         this.events = new EventBus();
         const links = new PDFLinkService({ eventBus: this.events });
+        links.externalLinkEnabled = false;
         this.finder = new PDFFindController({ eventBus: this.events, linkService: links });
         this.viewer = new PDFViewer({
             container: this.container,
@@ -17,7 +18,7 @@ export class ReadingView {
             findController: this.finder,
             maxCanvasPixels: channel.getMaxRenderPixels(),
             annotationEditorMode: AnnotationEditorType.DISABLE,
-            annotationMode: AnnotationMode.DISABLE,
+            annotationMode: AnnotationMode.ENABLE,
             enableAutoLinking: false,
             enableSelectionRendering: false,
             enableDetailCanvas: false,
@@ -31,6 +32,10 @@ export class ReadingView {
             const initialPage = channel.getPage();
             this.setVertical(this.vertical);
             this.render(0, initialPage);
+        });
+        this.events.on("annotationlayerrendered", ({ source }) => {
+            const layer = source.annotationLayer?.div;
+            if (layer) layer.inert = true;
         });
         this.events.on("pagechanging", ({ pageNumber }) => {
             if (this.ready) channel.onReadingPageChanged(pageNumber);

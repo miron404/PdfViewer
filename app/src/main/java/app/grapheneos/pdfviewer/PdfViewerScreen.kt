@@ -539,10 +539,7 @@ fun PdfViewerScreen(
                 onQuery = { query = it },
                 result = findResult?.takeIf { it.query == query },
                 onFind = ::find,
-                onClose = {
-                    webView?.evaluateJavascript("findInDocument('', 0)", null)
-                    searchOpen = false
-                },
+                onClose = { searchOpen = false },
                 modifier = barModifier
             )
         } else if (isToolbarVisible) {
