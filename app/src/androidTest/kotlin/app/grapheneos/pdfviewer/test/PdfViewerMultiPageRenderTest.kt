@@ -132,10 +132,19 @@ class PdfViewerMultiPageRenderTest {
             PdfViewerTestUtils.waitForCanvasRendered(scenario)
             robot.click(AppMenuItem.Find)
             composeRule.onNode(hasSetTextAction()).performTextInput("content")
-            fun waitForMatch(page: Int) = PdfViewerTestUtils.pollUntil {
-                PdfViewerTestUtils.evaluateJs(scenario,
-                    """document.querySelector('#reading .page[data-page-number="$page"] .highlight.selected')?.textContent?.toLowerCase()"""
-                ) == "\"content\""
+            fun waitForMatch(page: Int) = PdfViewerTestUtils.pollUntil(
+                description = { "The match on page $page should be vertically centered" }
+            ) {
+                PdfViewerTestUtils.evaluateJs(scenario, """
+                    (() => {
+                        const reading = document.getElementById('reading');
+                        const match = reading.querySelector('.page[data-page-number="$page"] .highlight.selected');
+                        if (match?.textContent.toLowerCase() !== 'content') return false;
+                        const viewport = reading.getBoundingClientRect();
+                        const word = match.getBoundingClientRect();
+                        return Math.abs((word.top + word.bottom - viewport.top - viewport.bottom) / 2) < 3;
+                    })()
+                """.trimIndent()) == "true"
             }
             waitForMatch(1)
             composeRule.onNodeWithContentDescription(context.getString(R.string.next_match)).performClick()
@@ -159,16 +168,23 @@ class PdfViewerMultiPageRenderTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         PdfViewerLauncher.launchWithTestAsset("test-marked-text.pdf").use { scenario ->
             PdfViewerTestUtils.waitForCanvasRendered(scenario)
+            robot.click(AppMenuItem.VerticalScrolling)
             composeRule.onNodeWithContentDescription(context.getString(R.string.find_in_document)).performClick()
             composeRule.onNode(hasSetTextAction()).performTextInput("Needle")
             // The test PDF is 400 × 600 pt. Its two words start at x=96 and x=182,
             // with baselines 210 and 460 pt from the top of the printed page.
-            PdfViewerTestUtils.pollUntil(description = { "Highlights should cover both printed words" }) {
+            fun waitForMatch(index: Int) = PdfViewerTestUtils.pollUntil(
+                description = { "Highlights should cover both words and center the selected word" }
+            ) {
                 PdfViewerTestUtils.evaluateJs(scenario, """
                     (() => {
-                        const canvas = document.querySelector('#reading .canvasWrapper canvas');
-                        const marks = [...document.querySelectorAll('#reading .highlight')];
-                        if (!canvas || marks.length !== 2) return false;
+                        const reading = document.getElementById('reading');
+                        const canvas = reading.querySelector('.canvasWrapper canvas');
+                        const marks = [...reading.querySelectorAll('.highlight')];
+                        if (!canvas || marks.length !== 2 || !marks[$index].classList.contains('selected')) return false;
+                        const viewport = reading.getBoundingClientRect();
+                        const word = marks[$index].getBoundingClientRect();
+                        if (Math.abs((word.top + word.bottom - viewport.top - viewport.bottom) / 2) >= 3) return false;
                         const page = canvas.getBoundingClientRect();
                         return marks.every((mark, i) => {
                             const rect = mark.getBoundingClientRect();
@@ -181,6 +197,11 @@ class PdfViewerMultiPageRenderTest {
                     })()
                 """.trimIndent()) == "true"
             }
+            waitForMatch(0)
+            composeRule.onNodeWithContentDescription(context.getString(R.string.next_match)).performClick()
+            waitForMatch(1)
+            composeRule.onNodeWithContentDescription(context.getString(R.string.previous_match)).performClick()
+            waitForMatch(0)
         }
     }
 

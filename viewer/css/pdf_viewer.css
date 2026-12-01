@@ -61,6 +61,15 @@ canvas {
     overscroll-behavior: contain;
 }
 
+#reading.find-active {
+    overflow-anchor: none;
+}
+
+#reading.find-active > .pdfViewer {
+    /* Allow the first and last matches to reach the middle of the viewport. */
+    padding-block: calc(var(--viewer-container-height) / 2);
+}
+
 #reading .page {
     --user-unit: 1;
     --total-scale-factor: calc(var(--scale-factor) * var(--user-unit));
