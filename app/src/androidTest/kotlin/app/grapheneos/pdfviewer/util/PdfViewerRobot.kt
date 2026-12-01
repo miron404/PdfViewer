@@ -166,12 +166,13 @@ class PdfViewerRobot(private val composeRule: ComposeTestRule) {
      * Asserts the enabled state of the previous and next buttons.
      */
     fun assertNavigationState(previousEnabled: Boolean, nextEnabled: Boolean) {
-        val prevDesc = getTargetContext().getString(R.string.action_previous)
-        val nextDesc = getTargetContext().getString(R.string.action_next)
-        val prevNode = composeRule.onNodeWithContentDescription(prevDesc)
-        val nextNode = composeRule.onNodeWithContentDescription(nextDesc)
-        if (previousEnabled) prevNode.assertIsEnabled() else prevNode.assertIsNotEnabled()
-        if (nextEnabled) nextNode.assertIsEnabled() else nextNode.assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription(TestTags.OVERFLOW_MENU).performClick()
+        val previous = composeRule.onNodeWithText(getTargetContext().getString(R.string.action_previous)).performScrollTo()
+        if (previousEnabled) previous.assertIsEnabled() else previous.assertIsNotEnabled()
+        val next = composeRule.onNodeWithText(getTargetContext().getString(R.string.action_next)).performScrollTo()
+        if (nextEnabled) next.assertIsEnabled() else next.assertIsNotEnabled()
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
+        composeRule.waitForIdle()
     }
 
     fun assertMenuItemEnabled(
@@ -489,6 +490,8 @@ class PdfViewerRobot(private val composeRule: ComposeTestRule) {
     private fun getContentGestureMargins(
         scenario: ActivityScenario<PdfViewer>
     ): GestureMargins {
+        val toolbarBottom = composeRule.onAllNodesWithContentDescription(TestTags.OVERFLOW_MENU)
+            .fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.bottom?.roundToInt() ?: 0
         var margins: GestureMargins? = null
         scenario.onActivity { activity ->
             val webView = activity.webView ?: return@onActivity
@@ -505,11 +508,6 @@ class PdfViewerRobot(private val composeRule: ComposeTestRule) {
             val defaultVertical =
                 (webViewBounds.height() * UIAUTOMATOR_DEFAULT_GESTURE_MARGIN_PERCENT).roundToInt()
 
-            val toolbarBottom = if (activity.viewModel.toolbarVisible.value) {
-                activity.viewModel.insetTop.toInt()
-            } else {
-                0
-            }
             val topObstruction = maxOf(
                 insets?.top ?: 0,
                 toolbarBottom

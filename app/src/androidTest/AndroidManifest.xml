@@ -3,7 +3,7 @@
     <application>
         <provider
             android:name="app.grapheneos.pdfviewer.test.TestPdfProvider"
-            android:authorities="app.grapheneos.pdfviewer.test.provider"
+            android:authorities="${applicationId}.provider"
             android:exported="true"
             android:grantUriPermissions="true" />
     </application>

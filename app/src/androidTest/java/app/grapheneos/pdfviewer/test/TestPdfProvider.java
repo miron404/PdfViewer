@@ -21,8 +21,6 @@ import java.io.InputStream;
  */
 public class TestPdfProvider extends ContentProvider {
 
-    public static final String AUTHORITY = "app.grapheneos.pdfviewer.test.provider";
-
     @Override
     public boolean onCreate() {
         return true;

@@ -31,7 +31,8 @@
     transform-origin: 0% 0%;
 }
 
-.textLayer  > :not(.markedContent),.textLayer .markedContent span:not(.markedContent) {
+.textLayer > :not(.markedContent),
+.textLayer .markedContent > :not(.markedContent) {
     z-index: 1;
     --font-height: 0;
     font-size: calc(var(--text-scale-factor) * var(--font-height));
@@ -42,8 +43,8 @@
 }
 
 .textLayer span.markedContent {
-    top: 0;
-    height: 0;
+    /* PDF.js positions text runs as percentages of the page, including inside nested tags. */
+    display: contents;
 }
 
 .textLayer span[role="img"] {

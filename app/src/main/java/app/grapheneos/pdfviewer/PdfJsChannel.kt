@@ -22,7 +22,7 @@ class PdfJsChannel(private val viewModel: PdfViewModel) {
 
     @JavascriptInterface
     fun getReadingInsetTop(): Float =
-        if (viewModel.toolbarVisible.value) viewModel.insetTop else 0f
+        maxOf(viewModel.insetTop, viewModel.findBarHeight)
 
     @JavascriptInterface
     fun onReadingPageChanged(page: Int) {

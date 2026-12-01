@@ -66,7 +66,6 @@ class PdfViewerEdgeToEdgeTest {
 
             val expected = getExpectedInsets(scenario)
             val actual = getChannelInsets(scenario)
-            assertTrue("Expected visible app bar top inset > 0", expected.top > 0f)
             assertInsetsMatch("JS bridge insets", expected, actual)
         }
     }
@@ -119,6 +118,28 @@ class PdfViewerEdgeToEdgeTest {
         }
     }
 
+    @Test
+    fun toolbarOverlaysScrolledDocument() {
+        PdfViewerLauncher.launchWithTestAsset("test-multipage.pdf").use { scenario ->
+            PdfViewerTestUtils.waitForCanvasRendered(scenario)
+            robot.click(PdfViewerRobot.AppMenuItem.VerticalScrolling)
+            val scroller = "document.getElementById('reading')"
+            PdfViewerTestUtils.pollUntil {
+                PdfViewerTestUtils.evaluateJs(scenario, "$scroller.querySelectorAll('.page').length") == "4"
+            }
+            PdfViewerTestUtils.evaluateJs(scenario, "$scroller.scrollTop = $scroller.scrollHeight / 2")
+            fun geometry() = PdfViewerTestUtils.evaluateJs(scenario,
+                "[$scroller.getBoundingClientRect().top, $scroller.scrollTop, " +
+                    "$scroller.querySelectorAll('.page')[2].getBoundingClientRect().top]")
+            val before = geometry()
+            for (visible in listOf(false, true)) {
+                robot.tapWebView()
+                PdfViewerTestUtils.waitForToolbarState(scenario, visible)
+                PdfViewerTestUtils.assertStableCondition(duration = 500) { geometry() == before }
+            }
+        }
+    }
+
     private fun getExpectedInsets(
         scenario: ActivityScenario<PdfViewer>
     ): EdgeInsets {
@@ -131,7 +152,7 @@ class PdfViewerEdgeToEdgeTest {
 
             result = EdgeInsets(
                 left = (insets?.left ?: 0).toFloat(),
-                top = activity.viewModel.insetTop,
+                top = (ViewCompat.getRootWindowInsets(webView)?.displayCutout?.safeInsetTop ?: 0).toFloat(),
                 right = (insets?.right ?: 0).toFloat(),
                 bottom = (insets?.bottom ?: 0).toFloat()
             )

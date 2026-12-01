@@ -154,6 +154,36 @@ class PdfViewerMultiPageRenderTest {
         }
     }
 
+    @Test
+    fun highlightedWordsFollowThePrintedTextInsideMarkedContent() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        PdfViewerLauncher.launchWithTestAsset("test-marked-text.pdf").use { scenario ->
+            PdfViewerTestUtils.waitForCanvasRendered(scenario)
+            composeRule.onNodeWithContentDescription(context.getString(R.string.find_in_document)).performClick()
+            composeRule.onNode(hasSetTextAction()).performTextInput("Needle")
+            // The test PDF is 400 × 600 pt. Its two words start at x=96 and x=182,
+            // with baselines 210 and 460 pt from the top of the printed page.
+            PdfViewerTestUtils.pollUntil(description = { "Highlights should cover both printed words" }) {
+                PdfViewerTestUtils.evaluateJs(scenario, """
+                    (() => {
+                        const canvas = document.querySelector('#reading .canvasWrapper canvas');
+                        const marks = [...document.querySelectorAll('#reading .highlight')];
+                        if (!canvas || marks.length !== 2) return false;
+                        const page = canvas.getBoundingClientRect();
+                        return marks.every((mark, i) => {
+                            const rect = mark.getBoundingClientRect();
+                            const x = (rect.left - page.left) * 400 / page.width;
+                            const baseline = page.top + [210, 460][i] * page.height / 600;
+                            return Math.abs(x - [96, 182][i]) < 5 &&
+                                rect.top < baseline && rect.bottom >= baseline &&
+                                rect.width > page.width * 0.1;
+                        });
+                    })()
+                """.trimIndent()) == "true"
+            }
+        }
+    }
+
     // Outline
 
     @Test

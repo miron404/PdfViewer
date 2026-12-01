@@ -207,6 +207,7 @@ class PdfViewModel(
     @Volatile var zoomFocusX = 0f
     @Volatile var zoomFocusY = 0f
     @Volatile var insetLeft = 0f
+    @Volatile var findBarHeight = 0f
     @Volatile var insetTop = 0f
     @Volatile var insetRight = 0f
     @Volatile var insetBottom = 0f
