@@ -1,6 +1,20 @@
 import { AnnotationEditorType, AnnotationMode, PixelsPerInch } from "pdfjs-dist";
 import { EventBus, FindState, PDFFindController, PDFLinkService, PDFViewer, ScrollMode } from "pdfjs-dist/web/pdf_viewer.mjs";
 
+class CenteredFindController extends PDFFindController {
+    scrollMatchIntoView({ element, pageIndex, matchIndex }) {
+        if (!element) return;
+        // Let PDF.js decide when to scroll, and change only the alignment.
+        super.scrollMatchIntoView({
+            pageIndex,
+            matchIndex,
+            element: {
+                scrollIntoView: options => element.scrollIntoView({ ...options, block: "center" })
+            }
+        });
+    }
+}
+
 // PDF.js manages the visible page canvases and the document-wide text index.
 export class ReadingView {
     constructor(pdf, vertical) {
@@ -10,7 +24,7 @@ export class ReadingView {
         this.events = new EventBus();
         const links = new PDFLinkService({ eventBus: this.events });
         links.externalLinkEnabled = false;
-        this.finder = new PDFFindController({ eventBus: this.events, linkService: links });
+        this.finder = new CenteredFindController({ eventBus: this.events, linkService: links });
         this.viewer = new PDFViewer({
             container: this.container,
             eventBus: this.events,
@@ -95,8 +109,16 @@ export class ReadingView {
     }
 
     find(query, direction) {
+        const hasQuery = query.trim().length > 0;
+        if (hasQuery !== this.container.classList.contains("find-active")) {
+            const scrollTop = this.container.scrollTop;
+            const paddingTop = () => parseFloat(getComputedStyle(this.viewer.viewer).paddingTop);
+            const oldPadding = paddingTop();
+            this.container.classList.toggle("find-active", hasQuery);
+            this.container.scrollTop = scrollTop + paddingTop() - oldPadding;
+        }
         this.query = query;
-        if (!query.trim()) {
+        if (!hasQuery) {
             this.events.dispatch("findbarclose", { source: this });
             return;
         }
@@ -112,6 +134,7 @@ export class ReadingView {
         this.query = "";
         this.viewer.setDocument(null);
         this.abort.abort();
+        this.container.classList.remove("find-active");
         this.container.hidden = true;
     }
 }

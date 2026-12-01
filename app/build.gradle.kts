@@ -50,7 +50,7 @@ android {
         applicationId = "io.github.miron404.pdfviewer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 35
+        versionCode = 36
         versionName = versionCode.toString()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
