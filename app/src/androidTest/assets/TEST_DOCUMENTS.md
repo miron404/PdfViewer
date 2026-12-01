@@ -59,3 +59,5 @@ The LaTeX files are used to generate test PDFs.
 ```bash
 qpdf --encrypt testpass testpass 256 -- test-encrypted.pdf test-encrypted.pdf
 ```
+
+`test-marked-text.pdf` is a 400 × 600 pt page with two 20 pt Helvetica lines. Both begin with “Needle”, at (96, 390) and (182, 140) in PDF coordinates. The first is inside nested marked-content groups and the second inside a single group. The search test checks the highlights against these printed positions.

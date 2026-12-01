@@ -46,6 +46,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -259,11 +260,11 @@ fun PdfViewerScreen(
     var showMenu by remember { mutableStateOf(false) }
     var webViewRelease by remember { mutableIntStateOf(getWebViewRelease()) }
     val webViewOk = webViewRelease >= MIN_WEBVIEW_RELEASE
-    var toolbarHeightPx by remember { mutableFloatStateOf(0f) }
     var webView by remember { mutableStateOf<WebView?>(null) }
 
     val verticalScrolling by viewModel.verticalScrolling.collectAsStateWithLifecycle()
     var searchOpen by remember(webView, uri, documentLoaded) { mutableStateOf(false) }
+    var findBarHeightPx by remember(searchOpen) { mutableFloatStateOf(0f) }
     var query by remember(searchOpen) { mutableStateOf("") }
 
     LifecycleResumeEffect(Unit) {
@@ -329,6 +330,7 @@ fun PdfViewerScreen(
     }
 
     val systemInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val insetTopPx = WindowInsets.displayCutout.getTop(density).toFloat()
     val insetLeftPx = systemInsets.getLeft(density, layoutDirection).toFloat()
     val insetRightPx = systemInsets.getRight(density, layoutDirection).toFloat()
     val insetBottomPx = systemInsets.getBottom(density).toFloat()
@@ -336,12 +338,11 @@ fun PdfViewerScreen(
         viewModel.insetLeft = insetLeftPx
         viewModel.insetRight = insetRightPx
         viewModel.insetBottom = insetBottomPx
-        if (isToolbarVisible) {
-            viewModel.insetTop = toolbarHeightPx
-        }
+        viewModel.insetTop = insetTopPx
+        viewModel.findBarHeight = findBarHeightPx
     }
 
-    LaunchedEffect(toolbarHeightPx, isToolbarVisible, insetLeftPx, insetRightPx, insetBottomPx, documentLoaded) {
+    LaunchedEffect(findBarHeightPx, insetTopPx, insetLeftPx, insetRightPx, insetBottomPx, documentLoaded) {
         if (documentLoaded) webView?.evaluateJavascript("updateReadingInsets()", null)
     }
 
@@ -530,9 +531,6 @@ fun PdfViewerScreen(
             }
         }
 
-        val barModifier = Modifier.fillMaxWidth().onGloballyPositioned {
-            toolbarHeightPx = it.size.height.toFloat()
-        }
         if (searchOpen && hasPages && enabled) {
             FindBar(
                 query = query,
@@ -540,7 +538,9 @@ fun PdfViewerScreen(
                 result = findResult?.takeIf { it.query == query },
                 onFind = ::find,
                 onClose = { searchOpen = false },
-                modifier = barModifier
+                modifier = Modifier.fillMaxWidth().onGloballyPositioned {
+                    findBarHeightPx = it.size.height.toFloat()
+                }
             )
         } else if (isToolbarVisible) {
             PdfTopAppBar(
@@ -601,7 +601,7 @@ fun PdfViewerScreen(
                     webView?.evaluateJavascript("toggleTextLayerVisibility()", null)
                 },
                 onCrashWebView = { webView?.loadUrl("chrome://crash") },
-                modifier = barModifier
+                modifier = Modifier.fillMaxWidth()
             )
         }
 
@@ -891,17 +891,8 @@ private fun PdfTopAppBar(
         colors = darkTopAppBarColors(),
         actions = {
             if (documentLoaded && hasPages) {
-                IconButton(onClick = onPrevious, enabled = enabled && page > 1) {
-                    Icon(
-                        painterResource(R.drawable.ic_navigate_before_24dp),
-                        contentDescription = stringResource(R.string.action_previous)
-                    )
-                }
-                IconButton(onClick = onNext, enabled = enabled && page < numPages) {
-                    Icon(
-                        painterResource(R.drawable.ic_navigate_next_24dp),
-                        contentDescription = stringResource(R.string.action_next)
-                    )
+                IconButton(onClick = onFind, enabled = enabled) {
+                    Icon(Icons.Default.Search, contentDescription = stringResource(R.string.find_in_document))
                 }
             }
 
@@ -925,9 +916,14 @@ private fun PdfTopAppBar(
                 ) {
                     if (hasPages) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.find_in_document)) },
-                            onClick = { onMenuToggle(false); onFind() },
-                            enabled = enabled
+                            text = { Text(stringResource(R.string.action_previous)) },
+                            onClick = { onMenuToggle(false); onPrevious() },
+                            enabled = enabled && page > 1
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_next)) },
+                            onClick = { onMenuToggle(false); onNext() },
+                            enabled = enabled && page < numPages
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.vertical_scrolling)) },

@@ -6,7 +6,7 @@ import android.net.Uri
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.grapheneos.pdfviewer.PdfViewer
-import app.grapheneos.pdfviewer.test.TestPdfProvider
+import androidx.test.platform.app.InstrumentationRegistry
 
 /**
  * All [PdfViewer] launch configurations.
@@ -16,6 +16,9 @@ object PdfViewerLauncher {
     private val context: Context
         get() = ApplicationProvider.getApplicationContext()
 
+    private val providerAuthority: String
+        get() = "${InstrumentationRegistry.getInstrumentation().context.packageName}.provider"
+
     fun launchDefault(): ActivityScenario<PdfViewer> =
         ActivityScenario.launch(PdfViewer::class.java)
 
@@ -23,7 +26,7 @@ object PdfViewerLauncher {
         launchWithViewAction(uri, "application/pdf")
 
     fun launchWithFakeUri(): ActivityScenario<PdfViewer> =
-        launchWithPdf(Uri.parse("content://app.grapheneos.pdfviewer.test/fake.pdf"))
+        launchWithPdf(Uri.parse("content://${context.packageName}.missing/fake.pdf"))
 
     fun launchWithMimeType(uri: Uri, mimeType: String): ActivityScenario<PdfViewer> =
         launchWithViewAction(uri, mimeType)
@@ -42,7 +45,7 @@ object PdfViewerLauncher {
     }
 
     fun testAssetUri(assetName: String): Uri =
-        Uri.parse("content://${TestPdfProvider.AUTHORITY}/$assetName")
+        Uri.parse("content://$providerAuthority/$assetName")
 
     private fun launchWithViewAction(uri: Uri, mimeType: String): ActivityScenario<PdfViewer> {
         val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -60,7 +63,7 @@ object PdfViewerLauncher {
 
     private fun testAssetUriFailingMidRead(assetName: String, bytesBeforeFailure: Int): Uri =
         Uri.parse(
-            "content://${TestPdfProvider.AUTHORITY}/$assetName" +
+            "content://$providerAuthority/$assetName" +
                     "?failAfter=$bytesBeforeFailure"
         )
 }
